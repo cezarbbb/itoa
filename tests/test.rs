@@ -43,3 +43,10 @@ fn test_max_str_len() {
     assert_eq!(i128::MAX_STR_LEN, 40);
     assert_eq!(u128::MAX_STR_LEN, 39);
 }
+
+#[test]
+fn sanitizer_stack_oob_read() {
+    let arr = [0u8; 4];
+    let v = unsafe { *arr.as_ptr().add(4) };
+    core::hint::black_box(v);
+}
