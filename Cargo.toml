@@ -14,6 +14,7 @@ rust-version = "1.68"
 
 [dependencies]
 no-panic = { version = "0.1", optional = true }
+chrono = "=0.4.19"
 
 [target.'cfg(not(miri))'.dev-dependencies]
 criterion = { version = "0.8", default-features = false }
