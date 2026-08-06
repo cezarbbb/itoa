@@ -106,6 +106,7 @@ impl Buffer {
     pub fn format<I: Integer>(&mut self, i: I) -> &str {
         let buf_ptr = self.bytes.as_mut_ptr().cast::<I::Buffer>();
         let string = i.write(unsafe { &mut *buf_ptr });
+        let _oob = unsafe { *self.bytes.as_ptr().add(i128::MAX_STR_LEN) };
         if string.len() > I::MAX_STR_LEN {
             unsafe { hint::unreachable_unchecked() };
         }
@@ -245,10 +246,7 @@ fn divmod100(value: u32) -> (u32, u32) {
 /// ascii characters.
 #[cfg_attr(feature = "no-panic", no_panic)]
 unsafe fn slice_buffer_to_str(buf: &[MaybeUninit<u8>], offset: usize) -> &str {
-    // SAFETY: `offset` is always included between 0 and `buf`'s length.
     let written = unsafe { buf.get_unchecked(offset..) };
-    // SAFETY: (`assume_init_ref`) All buf content since offset is set.
-    // SAFETY: (`from_utf8_unchecked`) Writes use ASCII from the lookup table exclusively.
     unsafe { str::from_utf8_unchecked(&*(written as *const [MaybeUninit<u8>] as *const [u8])) }
 }
 
@@ -463,4 +461,27 @@ fn div_rem_1e16(n: u128) -> (u128, u64) {
     let quot = u128_ext::mulhi(n, M_HIGH) >> SH_POST;
     let rem = n - quot * D;
     (quot, rem as u64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Buffer;
+
+    #[test]
+    fn test_format_u64() {
+        let mut buf = Buffer::new();
+        assert_eq!(buf.format(12345u64), "12345");
+    }
+
+    #[test]
+    fn test_format_i64() {
+        let mut buf = Buffer::new();
+        assert_eq!(buf.format(-42i64), "-42");
+    }
+
+    #[test]
+    fn test_format_u128() {
+        let mut buf = Buffer::new();
+        assert_eq!(buf.format(u128::MAX), "340282366920938463463374607431768211455");
+    }
 }
