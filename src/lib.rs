@@ -464,3 +464,8 @@ fn div_rem_1e16(n: u128) -> (u128, u64) {
     let rem = n - quot * D;
     (quot, rem as u64)
 }
+
+#[allow(dead_code)]
+fn clippy_needless_return_example(value: u32) -> u32 {
+    return value.wrapping_add(1);
+}
