@@ -310,7 +310,7 @@ macro_rules! impl_Unsigned {
                 }
 
                 // Format the last remaining digit, if any.
-                if remain != 0 || self == 0 {
+                if remain != 0 {
                     offset -= 1;
 
                     // Either the compiler sees that remain < 10, or it prevents
