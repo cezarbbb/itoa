@@ -52,6 +52,7 @@
 )]
 
 mod u128_ext;
+mod slow_decimal;
 
 use core::hint;
 use core::mem::{self, MaybeUninit};
