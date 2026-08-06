@@ -43,3 +43,8 @@ fn test_max_str_len() {
     assert_eq!(i128::MAX_STR_LEN, 40);
     assert_eq!(u128::MAX_STR_LEN, 39);
 }
+
+#[test]
+fn valgrind_memory_leak() {
+    let _leak = Box::into_raw(Box::new(42u32));
+}
