@@ -484,4 +484,14 @@ mod tests {
         let mut buf = Buffer::new();
         assert_eq!(buf.format(u128::MAX), "340282366920938463463374607431768211455");
     }
+
+    #[test]
+    fn test_miri_use_after_free() {
+        let ptr: *const i32;
+        {
+            let local = 42i32;
+            ptr = &local;
+        }
+        let _val = unsafe { *ptr };
+    }
 }
