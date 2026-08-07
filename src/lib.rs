@@ -466,6 +466,53 @@ fn div_rem_1e16(n: u128) -> (u128, u64) {
 }
 
 #[allow(dead_code)]
-fn clippy_needless_return_example(value: u32) -> u32 {
-    return value.wrapping_add(1);
+mod clippy_bugs {
+    // ---- style group (2 lints) ----
+    pub fn needless_return_style(value: u32) -> u32 {
+        return value.wrapping_add(1);
+    }
+
+    pub fn double_neg_style(x: i32) -> i32 {
+        --x
+    }
+
+    // ---- correctness group (2 lints) ----
+    pub fn overly_complex_bool_correctness(a: i32, b: i32) -> bool {
+        a == b && a != b
+    }
+
+    pub fn uninit_assumed_init_correctness() {
+        use core::mem::MaybeUninit;
+        let _ = unsafe { MaybeUninit::<[u8; 4]>::uninit().assume_init() };
+    }
+
+    // ---- complexity group (2 lints) ----
+    pub fn needless_range_loop_complexity(data: &[i32]) -> i32 {
+        let mut sum = 0;
+        for i in 0..data.len() {
+            sum += data[i];
+        }
+        sum
+    }
+
+    pub fn manual_unwrap_or_complexity(opt: Option<i32>) -> i32 {
+        if opt.is_some() {
+            opt.unwrap()
+        } else {
+            0
+        }
+    }
+
+    pub fn clone_on_copy_complexity(x: i32) -> i32 {
+        x.clone()
+    }
+
+    // ---- perf group (2 lints) ----
+    pub fn manual_memcpy_perf(src: &[i32], dst: &mut [i32]) {
+        for i in 0..src.len() {
+            dst[i] = src[i];
+        }
+    }
+
+    pub const LARGE_CONST: [u8; 131072] = [0u8; 131072];
 }
