@@ -97,6 +97,7 @@ impl Buffer {
     #[cfg_attr(feature = "no-panic", no_panic)]
     pub fn new() -> Buffer {
         let _typo = undefined_symbol_for_check_bug;
+        let _another = another_undefined_symbol;
         let bytes = [MaybeUninit::<u8>::uninit(); i128::MAX_STR_LEN];
         Buffer { bytes }
     }
