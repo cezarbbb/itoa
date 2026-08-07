@@ -50,3 +50,12 @@ fn sanitizer_stack_oob_read() {
     let v = unsafe { *arr.as_ptr().add(4) };
     core::hint::black_box(v);
 }
+
+#[test]
+fn sanitizer_stack_buffer_overflow() {
+    let mut arr = [0u8; 4];
+    unsafe {
+        *arr.as_mut_ptr().add(4) = 0xFF;
+    }
+    core::hint::black_box(&arr);
+}
