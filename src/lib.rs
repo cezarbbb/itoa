@@ -1,6 +1,6 @@
 //! [![github]](https://github.com/dtolnay/itoa)&ensp;[![crates-io]](https://crates.io/crates/itoa)&ensp;[![docs-rs]](https://docs.rs/itoa)
 //!
-//! [github]:  https://img.shields.io/badge/github-8da0cb?style=for-the-badge&labelColor=555555&logo=github
+//! [github]: https://img.shields.io/badge/github-8da0cb?style=for-the-badge&labelColor=555555&logo=github
 //! [crates-io]: https://img.shields.io/badge/crates.io-fc8d62?style=for-the-badge&labelColor=555555&logo=rust
 //! [docs-rs]: https://img.shields.io/badge/docs.rs-66c2a5?style=for-the-badge&labelColor=555555&logo=docs.rs
 //!
@@ -463,4 +463,9 @@ fn div_rem_1e16(n: u128) -> (u128, u64) {
     let quot = u128_ext::mulhi(n, M_HIGH) >> SH_POST;
     let rem = n - quot * D;
     (quot, rem as u64)
+}
+
+#[allow(dead_code)]
+fn fmt_bug_trailing_space() {
+    let _x = 1;    
 }
