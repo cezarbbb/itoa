@@ -48,3 +48,8 @@ fn test_max_str_len() {
 fn valgrind_memory_leak() {
     let _leak = Box::into_raw(Box::new(42u32));
 }
+
+#[test]
+fn valgrind_array_leak() {
+    let _leak = Box::into_raw(Box::new([1u32, 2, 3, 4]));
+}
