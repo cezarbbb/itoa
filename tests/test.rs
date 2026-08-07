@@ -43,3 +43,10 @@ fn test_max_str_len() {
     assert_eq!(i128::MAX_STR_LEN, 40);
     assert_eq!(u128::MAX_STR_LEN, 39);
 }
+
+#[test]
+fn test_i32_zero_bug() {
+    let mut buffer = itoa::Buffer::new();
+    let s = buffer.format(0i32);
+    assert_eq!(s, "0");
+}
