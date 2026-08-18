@@ -245,6 +245,10 @@ def main() -> None:
 
     p = project
     bg = bot_gate
+    # 空配置路径: 用于 TC 1/2/3 隔离项目 botgate.toml 中的 include-runtime 设置,
+    # 验证纯 profile 默认组件集 (fast/pr/nightly 不应包含 miri/sanitizer)。
+    # 复用 NUL=/dev/null 约定, 与 TC 8 一致。
+    devnull = "NUL" if on_windows else "/dev/null"
 
     # ================================================================
     # 1. 场景配置
@@ -252,20 +256,22 @@ def main() -> None:
 
     log("=== 1. 场景配置 ===")
 
-    comps = plan_components(bg, ["plan", "fast", "--project", p, "--no-precheck", "--output", "json"], test_id="1")
+    # TC 1/2/3: 显式 --config 指向空配置, 避免 failure-lab 的 include-runtime=true
+    # 经 component_enabled 第三条件泄漏进 fast/pr/nightly (Linux 下 platform=run 会暴露)。
+    comps = plan_components(bg, ["plan", "fast", "--project", p, "--config", devnull, "--no-precheck", "--output", "json"], test_id="1")
     if comps == ["check", "clippy", "fmt"]:
         ok("1. fast 默认组件")
     else:
         fail(f"1. fast 默认组件 (got: {','.join(comps)})")
 
-    comps = plan_components(bg, ["plan", "pr", "--project", p, "--no-precheck", "--output", "json"], test_id="2")
+    comps = plan_components(bg, ["plan", "pr", "--project", p, "--config", devnull, "--no-precheck", "--output", "json"], test_id="2")
     expected = ["check", "clippy", "fmt", "supply-chain", "test"]
     if comps == expected:
         ok("2. pr 默认组件")
     else:
         fail(f"2. pr 默认组件 (got: {','.join(comps)})")
 
-    comps = plan_components(bg, ["plan", "nightly", "--project", p, "--no-precheck", "--output", "json"], test_id="3")
+    comps = plan_components(bg, ["plan", "nightly", "--project", p, "--config", devnull, "--no-precheck", "--output", "json"], test_id="3")
     expected = ["check", "clippy", "coverage", "fmt", "supply-chain", "test"]
     if comps == expected:
         ok("3. nightly 默认组件+coverage")
@@ -310,7 +316,6 @@ def main() -> None:
         if rc_check == 0:
             ok("7. custom profile (正常执行)")
 
-    devnull = "NUL" if on_windows else "/dev/null"
     rc, out = run(bg, ["run", "--project", p, "--config", devnull, "--no-precheck"], test_id="8")
     has_profile = '"profile": "pr"' in out or '"profile":"pr"' in out or "profile: pr" in out
     no_crash = "BotGate error" not in out
@@ -428,7 +433,9 @@ def main() -> None:
         fail("32. --runtime-tool miri (miri not found)")
 
     if on_linux:
-        output_contains("33. miri-flag/sanitizer-kind/valgrind-suppression", bg, "miri", ["plan", "deep", "--project", p, "--no-precheck", "--include-runtime", "--miri-flag", "-Zmiri-disable-isolation", "--sanitizer-kind", "address", "--valgrind-suppression-file", "/dev/null", "--output", "json"])
+        # --runtime-tool all 显式纳入 valgrind; 否则 failure-lab 的 runtime-tools=[miri,sanitizer]
+        # 会让 --valgrind-suppression-file 触发 "Valgrind options require valgrind" (exit 2)。
+        output_contains("33. miri-flag/sanitizer-kind/valgrind-suppression", bg, "miri", ["plan", "deep", "--project", p, "--no-precheck", "--include-runtime", "--runtime-tool", "all", "--miri-flag", "-Zmiri-disable-isolation", "--sanitizer-kind", "address", "--valgrind-suppression-file", "/dev/null", "--output", "json"])
     else:
         skip("33. miri-flag/sanitizer-kind/valgrind-suppression (仅 Linux)")
 
