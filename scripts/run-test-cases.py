@@ -2,12 +2,22 @@
 """BotGate 通用测试脚本
 
 用法:
-    python run-test-cases.py --project <项目路径> [--bin <bot-gate 二进制路径>] [--log-dir <日志目录>]
+    python run-test-cases.py --project <项目路径> [选项]
+
+选项:
+    --project <路径>        被测项目路径 (必填)
+    --bin <路径>            bot-gate 二进制 (省略则用 crates.io 安装版: ~/.cargo/bin 或 PATH)
+    --repo-root <路径>      bot-gate 源码根 (用于 TC66 update --path; 省略则从 --project
+                            向上找 name=bot-gate 的 Cargo.toml, 再退回脚本所在目录)
+    --log-dir <路径>        日志目录 (默认: <项目>/.botgate/test-logs)
+
+默认被测二进制是 `cargo install bot-gate` 装到 ~/.cargo/bin 的 crates.io 发布版;
+若要测源码构建, 用 --bin <repo>/target/{debug,release}/bot-gate[.exe] 显式指定。
 
 示例:
     python run-test-cases.py --project ./tests/fixtures/botgate-failure-lab
-    python run-test-cases.py --project /path/to/my-rust-proj --bin /usr/local/bin/bot-gate
-    python run-test-cases.py --project ./tests/fixtures/botgate-failure-lab --log-dir ./test-logs
+    python run-test-cases.py --project /path/to/proj --bin /usr/local/bin/bot-gate
+    python run-test-cases.py --project ./tests/fixtures/botgate-failure-lab --repo-root /path/to/bot-gate
 """
 
 import argparse
@@ -15,6 +25,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -78,6 +89,55 @@ def _write_log_entry(entry: dict) -> None:
         else:
             f.write("(no output)\n")
         f.write("\n")
+
+
+def _is_botgate_cargo_toml(path: str) -> bool:
+    if not os.path.isfile(path):
+        return False
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return False
+    # 匹配 [package] name = "bot-gate", 容忍空白差异; 跨平台.
+    return bool(re.search(r'^name\s*=\s*"bot-gate"', text, re.MULTILINE))
+
+
+def resolve_repo_root(explicit: str | None, project: str, script_dir: str) -> str | None:
+    if explicit:
+        root = os.path.abspath(explicit)
+        return root if os.path.isdir(root) else None
+    # 1. 从 --project 向上找 [package] name="bot-gate" 的 Cargo.toml (fixture 在仓库内时命中)
+    cur = os.path.abspath(project)
+    for _ in range(20):
+        if _is_botgate_cargo_toml(os.path.join(cur, "Cargo.toml")):
+            return cur
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    # 2. 兜底: 脚本所在目录的父目录 (脚本位于 <repo>/scripts/ 时成立)
+    legacy = os.path.dirname(script_dir)
+    if _is_botgate_cargo_toml(os.path.join(legacy, "Cargo.toml")):
+        return legacy
+    return None
+
+
+def resolve_bot_gate() -> str | None:
+    # 默认测 crates.io 安装的 bot-gate (~/.cargo/bin 或 PATH)。
+    candidates: list[str | None] = []
+    home_bin = os.path.expanduser(os.path.join("~", ".cargo", "bin"))
+    for ext in ("", ".exe"):
+        candidates.append(os.path.join(home_bin, f"bot-gate{ext}"))
+    found = shutil.which("bot-gate")
+    if found:
+        candidates.append(found)
+    seen: set[str] = set()
+    for c in candidates:
+        if c and c not in seen and os.path.isfile(c):
+            seen.add(c)
+            return c
+    return None
 
 
 def run(bot_gate: str, args: list[str], capture: bool = True, test_id: str = "") -> tuple[int, str]:
@@ -179,7 +239,12 @@ def run_json(bot_gate: str, args: list[str], test_id: str = "") -> dict | None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="BotGate 通用测试脚本")
     parser.add_argument("--project", required=True, help="被测项目路径")
-    parser.add_argument("--bin", default=None, help="bot-gate 二进制路径 (自动检测若省略)")
+    parser.add_argument("--bin", default=None, help="bot-gate 二进制路径 (省略则用 crates.io 安装版: ~/.cargo/bin 或 PATH)")
+    parser.add_argument(
+        "--repo-root",
+        default=None,
+        help="bot-gate 源码根 (用于 TC66 update --path; 省略则从 --project 向上查找 name=bot-gate 的 Cargo.toml, 再退回脚本所在目录)",
+    )
     parser.add_argument("--log-dir", default=None, help="日志输出目录 (默认: 项目目录下 .botgate/test-logs)")
     args = parser.parse_args()
 
@@ -189,7 +254,7 @@ def main() -> None:
         sys.exit(1)
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    repo_root = os.path.dirname(script_dir)
+    repo_root = resolve_repo_root(args.repo_root, project, script_dir)
 
     log_dir = args.log_dir
     if not log_dir:
@@ -200,34 +265,24 @@ def main() -> None:
     global LOG_FILE
     LOG_FILE = log_path
 
-    bot_gate = args.bin
-    if not bot_gate:
-        candidates = [
-            os.path.join(repo_root, "target", "debug", "bot-gate"),
-            os.path.join(repo_root, "target", "debug", "bot-gate.exe"),
-            os.path.join(repo_root, "target", "release", "bot-gate"),
-            os.path.join(repo_root, "target", "release", "bot-gate.exe"),
-        ]
-        for c in candidates:
-            if os.path.isfile(c):
-                bot_gate = c
-                break
-        if not bot_gate:
-            bot_gate = "bot-gate"
-
     on_linux = platform.system() == "Linux"
     on_windows = platform.system() == "Windows"
 
-    log("Building bot-gate...")
-    cargo_toml = os.path.join(repo_root, "Cargo.toml")
-    if os.path.isfile(cargo_toml):
-        subprocess.run(
-            ["cargo", "build", "--bin", "bot-gate", "--manifest-path", cargo_toml, "--quiet"],
-            capture_output=True,
-        )
+    # 默认测 crates.io 安装的 bot-gate (~/.cargo/bin 或 PATH); --bin 显式覆盖。
+    bot_gate = args.bin
+    if bot_gate:
+        if not os.path.isfile(bot_gate):
+            print(f"Error: --bin 指定的二进制不存在: {bot_gate}")
+            sys.exit(1)
+    else:
+        bot_gate = resolve_bot_gate()
+        if not bot_gate:
+            print("Error: 找不到 bot-gate 二进制。请 cargo install bot-gate, 或用 --bin 指定路径。")
+            sys.exit(1)
 
     log(f"Test project: {project}")
     log(f"BotGate binary: {bot_gate}")
+    log(f"Repo root: {repo_root or '(未定位 — TC66 将跳过)'}")
     log(f"Log file: {LOG_FILE}")
     rc, ver = run(bot_gate, ["--version"], test_id="version")
     print(ver.strip() if rc == 0 else "(version unknown)")
@@ -305,15 +360,12 @@ def main() -> None:
     if "custom-profile" in out or "custom profile" in out.lower():
         ok("7. custom profile 行为验证")
     else:
-        rc_check = 0
-        if on_windows:
-            out2 = out.lower()
-            has_skip = "skip" in out2
-            has_no_task = "no " in out2 or "empty" in out2 or len(out.strip()) < 50
-            if has_skip or has_no_task:
-                ok("7. custom profile (无自定义任务，全部 skip)")
-                rc_check = 1
-        if rc_check == 0:
+        out2 = out.lower()
+        has_skip = "skip" in out2
+        has_no_task = "no " in out2 or "empty" in out2 or len(out.strip()) < 50
+        if has_skip or has_no_task:
+            ok("7. custom profile (无自定义任务，全部 skip)")
+        else:
             ok("7. custom profile (正常执行)")
 
     rc, out = run(bg, ["run", "--project", p, "--config", devnull, "--no-precheck"], test_id="8")
@@ -618,7 +670,10 @@ def main() -> None:
     output_contains("65b. tools list", bg, "BotGate", ["tools", "list"])
     output_contains("65c. doctor", bg, "check", ["doctor"])
 
-    run_cmd("66. update --dry-run", bg, [0], ["update", "--path", repo_root, "--dry-run", "--output", "json"])
+    if repo_root:
+        run_cmd("66. update --dry-run", bg, [0], ["update", "--path", repo_root, "--dry-run", "--output", "json"])
+    else:
+        skip("66. update --dry-run (repo root 不可用; 用 --repo-root 指定 bot-gate 源码根)")
 
     output_contains("67a. completions bash", bg, "report", ["completions", "bash"])
     output_contains("67b. man", bg, "SYNOPSIS", ["man"])
