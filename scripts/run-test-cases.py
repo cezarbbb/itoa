@@ -455,9 +455,9 @@ def main() -> None:
     output_contains("22. clippy-profile custom + --clippy-arg", bg, "-D warnings", ["plan", "pr", "--project", p, "--no-precheck", "--clippy-profile", "custom", "--clippy-arg", "-D", "--clippy-arg", "warnings", "--output", "json"])
     output_contains("23. --test-target-kind lib", bg, "--lib", ["plan", "test", "--project", p, "--no-precheck", "--test-target-kind", "lib", "--output", "json"])
     output_contains("24. --test-name/--test-arg", bg, "test_add", ["plan", "test", "--project", p, "--no-precheck", "--test-name", "test_add", "--test-arg", "--nocapture", "--output", "json"])
-    run_cmd("25. test-target-name 无 kind 报错", bg, [2], ["run", "test", "--test-target-name", "cli"])
+    run_cmd("25. test-target-name 无 kind 报错", bg, [2], ["run", "test", "--project", p, "--test-target-name", "cli"])
     output_contains("26. audit-tool=deny", bg, "deny", ["plan", "pr", "--project", p, "--no-precheck", "--audit-tool", "deny", "--output", "json"])
-    run_cmd("27. audit-tool 无 supply-chain 报错", bg, [2], ["run", "fast", "--audit-tool", "both"])
+    run_cmd("27. audit-tool 无 supply-chain 报错", bg, [2], ["run", "fast", "--project", p, "--audit-tool", "both"])
 
     # ================================================================
     # 5. 覆盖率/运行时分析
@@ -644,7 +644,7 @@ def main() -> None:
     run_cmd("60a. 退出码 0 (plan)", bg, [0], ["plan", "fast", "--project", p, "--no-precheck"])
     run_cmd("60b. 退出码 4 (dry-run)", bg, [4], ["run", "fast", "--project", p, "--dry-run", "--no-precheck"])
     run_cmd("60c. 退出码 2 (无效参数)", bg, [2], ["run", "--not-a-real-option"])
-    run_cmd("61. 无效组件报错", bg, [2], ["run", "not-a-target"])
+    run_cmd("61. 无效组件报错", bg, [2], ["run", "not-a-target", "--project", p])
 
     _, out = run(bg, ["run", "--not-a-real-option", "--output", "json"], test_id="62")
     if '"ok": false' in out or '"ok":false' in out:
@@ -666,9 +666,9 @@ def main() -> None:
 
     log("=== 10. 工具就绪/更新/补全/手册 ===")
 
-    run_cmd("65a. tools check pr", bg, [0, 1], ["tools", "check", "pr", "--no-fail"])
-    output_contains("65b. tools list", bg, "BotGate", ["tools", "list"])
-    output_contains("65c. doctor", bg, "check", ["doctor"])
+    run_cmd("65a. tools check pr", bg, [0, 1], ["tools", "check", "pr", "--project", p, "--no-fail"])
+    output_contains("65b. tools list", bg, "BotGate", ["tools", "list", "--project", p])
+    output_contains("65c. doctor", bg, "check", ["doctor", "--project", p])
 
     if repo_root:
         run_cmd("66. update --dry-run", bg, [0], ["update", "--path", repo_root, "--dry-run", "--output", "json"])
